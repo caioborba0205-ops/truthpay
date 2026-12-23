@@ -261,7 +261,11 @@ ${senha('tp-senha', 'current-password', 'Senha')}
     } else {
       // conta nova
       let levar = false;
-      if (local && !dono) { carregando(''); levar = await perguntaDadosLocais(); carregando('Preparando sua conta…'); }
+      let antigo = null;
+      try { antigo = local && !dono ? JSON.parse(local) : null; } catch (e) {}
+      // os dados de exemplo da versão de teste não são oferecidos: conta nova começa limpa
+      const exemplo = antigo && Array.isArray(antigo.pes) && antigo.pes.some(p => p && p.nome === 'Imobiliária Centro');
+      if (antigo && !exemplo) { carregando(''); levar = await perguntaDadosLocais(); carregando('Preparando sua conta…'); }
       if (levar) { try { dados = JSON.parse(local); } catch (e) {} }
       if (!dados) dados = base(user.user_metadata && user.user_metadata.empresa);
       else if (user.user_metadata && user.user_metadata.empresa && dados.empresa === 'Minha empresa') dados.empresa = user.user_metadata.empresa;
