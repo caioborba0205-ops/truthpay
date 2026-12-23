@@ -1,8 +1,8 @@
 // Truth Pay: funciona sem internet depois da primeira visita.
-const VERSAO = 'truthpay-v2';
+const VERSAO = 'truthpay-v3';
 const BASE = [
   './', './index.html', './manifest.webmanifest', './termos.html', './privacidade.html', './legal.css',
-  './js/tabela.js', './js/tema.js', './js/app.js', './js/extras.js',
+  './js/tabela.js', './js/tema.js', './js/supabase.js', './js/app.js', './js/extras.js', './js/auth.js',
   './fonts/fonts.css', './fonts/manrope-400.woff2', './fonts/manrope-500.woff2', './fonts/manrope-600.woff2', './fonts/manrope-700.woff2', './fonts/manrope-800.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.svg'
 ];
