@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truth Pay mudou de endereço</title>
+<meta http-equiv="refresh" content="2; url=https://caioborba0205-ops.github.io/">
+<link rel="canonical" href="https://caioborba0205-ops.github.io/">
+<style>body{font-family:system-ui,sans-serif;background:#000412;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center}a{color:#fff;font-weight:700}</style>
+</head>
+<body>
+<main><h1 style="font-size:24px">O Truth Pay mudou de endereço</h1>
+<p>Levando você para o novo endereço…</p>
+<p><a href="https://caioborba0205-ops.github.io/">caioborba0205-ops.github.io</a></p></main>
+<script>
+(async function () {
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope.indexOf('/truthpay/') > -1) await r.unregister();
+    }
+    if (self.caches) for (const k of await caches.keys()) if (/^truthpay-/.test(k)) await caches.delete(k);
+  } catch (e) {}
+  location.replace('https://caioborba0205-ops.github.io/');
+})();
+</script>
+</body>
+</html>
