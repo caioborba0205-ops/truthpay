@@ -6,13 +6,14 @@
   const SB_URL = 'https://uadmbwbjhnwbiwlkcsdu.supabase.co';
   const SB_KEY = 'sb_publishable_A9TE2IXqkataTcpts5P2Vw_ZL1oQPfM';
   const SITE = location.origin + location.pathname.replace(/index\.html$/, '');
-  const K_DADOS = 'truthpay-v1', K_DONO = 'truthpay-dono', K_JA = 'truthpay-ja-entrou';
+  const K_DADOS = 'truthpay-v1', K_DONO = 'truthpay-dono', K_JA = 'truthpay-ja-entrou', K_PEND = 'truthpay-pendente', K_EMAIL = 'truthpay-email';
+  const LIMITE = 1900000; // caracteres; o banco aceita até 2 MB
 
   const sb = window.supabase.createClient(SB_URL, SB_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'truthpay-sessao' }
   });
 
-  let usuario = null, pronto = false, timer = null, pendente = null, salvando = false;
+  let usuario = null, pronto = false, timer = null, pendente = false, salvando = false, versao = 0, versaoNuvem = null, offline = false;
   const ls = {
     get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -23,7 +24,8 @@
   // ---------- estilos da tela de entrada ----------
   const css = document.createElement('style');
   css.textContent = `
-#tp-entrada{position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:minmax(320px,.9fr) 1.1fr;overflow:auto;font-family:var(--sans)}
+#tp-entrada{position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:minmax(320px,.9fr) 1.1fr;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;font-family:var(--sans)}
+body.t-dark #tp-entrada .lado{border-right:1px solid var(--line)}
 #tp-entrada .lado{background:#000412;color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between;gap:40px}
 #tp-entrada .marca{display:flex;align-items:center;gap:12px;font-weight:800;font-size:20px;letter-spacing:-.01em}
 #tp-entrada .marca img{width:40px;height:40px;border-radius:10px}
@@ -38,7 +40,7 @@
 #tp-entrada .caixa{width:100%;max-width:400px}
 #tp-entrada h2{font-size:26px;letter-spacing:-.02em;font-weight:800;margin:0 0 6px}
 #tp-entrada .sub{color:var(--mut);margin:0 0 24px;font-size:15px}
-#tp-entrada .abas{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:10px;padding:4px;margin-bottom:24px}
+#tp-entrada .abas{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:4px;margin-bottom:24px}
 #tp-entrada .abas button{border:0;background:transparent;color:var(--mut);min-height:38px;font-weight:600;border-radius:7px}
 #tp-entrada .abas button[aria-selected=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,4,18,.12)}
 #tp-entrada form{display:grid;gap:14px}
@@ -50,14 +52,14 @@
 #tp-entrada .ok a,#tp-entrada .link{color:var(--pri-t);font-weight:700}
 #tp-entrada .link{background:none;border:0;padding:0;min-height:0;font-size:14px;justify-self:start}
 #tp-entrada .grande{width:100%;min-height:48px;font-size:15px;margin-top:4px}
-#tp-entrada .erro{background:color-mix(in srgb,var(--neg) 10%,transparent);color:var(--neg);border-radius:8px;padding:10px 12px;font-size:14px;margin:0}
+#tp-entrada .erro{background:rgba(210,59,59,.1);background:color-mix(in srgb,var(--neg) 10%,transparent);color:var(--neg);border-radius:8px;padding:10px 12px;font-size:14px;margin:0}
 #tp-entrada .aviso{background:var(--soft);border-radius:8px;padding:12px 14px;font-size:14px;margin:0;line-height:1.5}
 #tp-entrada .olho{position:relative}#tp-entrada .olho input{padding-right:70px}
 #tp-entrada .olho button{position:absolute;right:6px;top:6px;min-height:34px;border:0;background:transparent;color:var(--mut);font-size:13px}
 #tp-carregando{position:fixed;inset:0;z-index:210;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--mut);font-family:var(--sans);font-size:15px}
 #tp-nuvem{position:fixed;left:12px;bottom:12px;z-index:90;font:600 12px var(--sans);padding:6px 10px;border-radius:20px;background:var(--paper);border:1px solid var(--line);color:var(--mut);display:none}
 #tp-nuvem.erro{display:block;color:var(--neg)}
-@media(max-width:820px){#tp-entrada{grid-template-columns:1fr}#tp-entrada .lado{padding:28px 24px;gap:18px}#tp-entrada .lado h1{font-size:28px;margin-bottom:10px}#tp-entrada .lado ul,#tp-entrada .rodape{display:none}#tp-entrada .area{align-items:flex-start;padding:28px 20px 40px}}
+@media(max-width:820px){#tp-entrada{grid-template-columns:1fr;grid-template-rows:auto 1fr;align-content:start}#tp-entrada .lado{padding:calc(16px + env(safe-area-inset-top)) 20px 18px;gap:10px}#tp-entrada .lado h1{font-size:20px;margin:0;max-width:none}#tp-entrada .lado p,#tp-entrada .lado ul,#tp-entrada .rodape{display:none}#tp-entrada .marca{font-size:17px}#tp-entrada .marca img{width:32px;height:32px}#tp-entrada .area{align-items:flex-start;padding:22px 20px calc(32px + env(safe-area-inset-bottom))}#tp-entrada h2{font-size:23px}#tp-entrada .sub{margin-bottom:18px}#tp-entrada .abas{margin-bottom:18px}body.t-dark #tp-entrada .lado{border-right:0;border-bottom:1px solid var(--line)}}
 @media(max-width:600px){#tp-nuvem{bottom:76px}}
 `;
   document.head.appendChild(css);
@@ -67,10 +69,16 @@
   selo.setAttribute('role', 'status');
   document.body.appendChild(selo);
 
+  function inerte(sim) {
+    document.querySelectorAll('body > *').forEach(el => {
+      if (['tp-entrada', 'tp-carregando', 'tp-nuvem'].includes(el.id) || /^(SCRIPT|STYLE)$/.test(el.tagName)) return;
+      if (sim) el.setAttribute('inert', ''); else el.removeAttribute('inert');
+    });
+  }
   function carregando(txt) {
     let c = document.getElementById('tp-carregando');
     if (!txt) { c && c.remove(); return; }
-    if (!c) { c = document.createElement('div'); c.id = 'tp-carregando'; document.body.appendChild(c); }
+    if (!c) { c = document.createElement('div'); c.id = 'tp-carregando'; document.body.appendChild(c); inerte(true); }
     c.textContent = txt;
   }
 
@@ -94,6 +102,7 @@
   // ---------- tela de boas-vindas ----------
   function tela(modo, msg) {
     carregando('');
+    inerte(true);
     let t = document.getElementById('tp-entrada');
     if (!t) {
       t = document.createElement('div');
@@ -144,7 +153,8 @@ ${senha('tp-senha', 'current-password', 'Senha')}
     }
     t.dataset.modo = modo;
     const f = cx.querySelector('input:not([type=checkbox])');
-    if (f && matchMedia('(min-width:821px)').matches) f.focus();
+    if (f && matchMedia('(min-width:821px)').matches && !msg) f.focus();
+    if (msg) { const e = cx.querySelector('.erro'); e && e.scrollIntoView({ block: 'center' }); }
   }
 
   function valida(modo) {
@@ -163,7 +173,7 @@ ${senha('tp-senha', 'current-password', 'Senha')}
     e.preventDefault();
     const modo = document.getElementById('tp-entrada').dataset.modo;
     const problema = valida(modo);
-    if (problema) return tela(modo, problema), preenche(e.target);
+    if (problema) return mostraErro(e.target, problema);
     const dados = { email: (document.getElementById('tp-email') || {}).value?.trim(), senha: (document.getElementById('tp-senha') || {}).value, emp: ((document.getElementById('tp-emp') || {}).value || '').trim().slice(0, 80) };
     const botao = e.target.querySelector('button[type=submit]');
     const rotulo = botao.textContent;
@@ -190,20 +200,24 @@ ${senha('tp-senha', 'current-password', 'Senha')}
         await entrar(data.user);
       }
     } catch (err) {
-      tela(modo, traduz(err));
-      preenche(document.getElementById('tp-form'), dados);
+      const f = document.getElementById('tp-form');
+      if (f) mostraErro(f, traduz(err)); else tela(modo, traduz(err));
     } finally {
       if (botao.isConnected) { botao.disabled = false; botao.textContent = rotulo; }
     }
   });
 
-  // devolve o que a pessoa digitou depois de redesenhar a tela com o erro (menos a senha)
+  function mostraErro(form, msg) {
+    let p = form.querySelector('.erro');
+    if (!p) { p = document.createElement('p'); p.className = 'erro'; p.setAttribute('role', 'alert'); form.prepend(p); }
+    p.textContent = msg;
+    p.scrollIntoView({ block: 'nearest' });
+  }
+  // ao trocar de aba, mantém o e-mail e o nome da empresa já digitados (nunca a senha)
   let ultimo = {};
-  function preenche(form, d) {
-    d = d || ultimo; ultimo = d || {};
+  function preenche() {
     const set = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
-    set('tp-email', d.email); set('tp-emp', d.emp);
-    const s = document.getElementById('tp-senha'); s && document.getElementById('tp-email')?.value && s.focus();
+    set('tp-email', ultimo.email); set('tp-emp', ultimo.emp);
   }
   document.addEventListener('input', e => {
     if (!e.target.closest || !e.target.closest('#tp-form')) return;
@@ -221,7 +235,7 @@ ${senha('tp-senha', 'current-password', 'Senha')}
       b.textContent = ver ? 'Ocultar' : 'Mostrar';
       return;
     }
-    if (['criar', 'entrar', 'esqueci'].includes(a)) { tela(a); preenche(null); }
+    if (['criar', 'entrar', 'esqueci'].includes(a)) { tela(a); preenche(); }
   });
 
   // ---------- depois de entrar: carrega a carteira da nuvem ----------
@@ -245,19 +259,34 @@ ${senha('tp-senha', 'current-password', 'Senha')}
 
   async function entrar(user) {
     usuario = user;
+    offline = false;
     ls.set(K_JA, '1');
+    if (user.email) ls.set(K_EMAIL, user.email);
     pronto = false;
     carregando('Carregando seus dados…');
-    const { data, error } = await sb.from('carteiras').select('dados').maybeSingle();
+    const { data, error } = await sb.from('carteiras').select('dados,versao').maybeSingle();
     const local = ls.get(K_DADOS), dono = ls.get(K_DONO);
+    // alterações feitas neste aparelho que não chegaram à nuvem (sem internet ou aba fechada rápido)
+    if (!error && local && dono === user.id && ls.get(K_PEND) === '1') {
+      try {
+        const d = JSON.parse(local);
+        versaoNuvem = data ? data.versao : null;
+        window.TP.iniciar(d);
+        pronto = true; pendente = true; versao++;
+        await enviar();
+        return fecha();
+      } catch (e) {}
+    }
     let dados;
     if (error) {
       // sem internet: usa a cópia deste aparelho, se for desta mesma conta
       if (local && dono === user.id) { try { dados = JSON.parse(local); } catch (e) {} }
       if (!dados) { carregando(''); return tela('entrar', traduz(error)); }
+      offline = true;
       selo.className = 'erro'; selo.textContent = 'Sem internet: salvando só neste aparelho';
     } else if (data && data.dados) {
       dados = data.dados;
+      versaoNuvem = data.versao;
     } else {
       // conta nova
       let levar = false;
@@ -269,11 +298,11 @@ ${senha('tp-senha', 'current-password', 'Senha')}
       if (levar) { try { dados = JSON.parse(local); } catch (e) {} }
       if (!dados) dados = base(user.user_metadata && user.user_metadata.empresa);
       else if (user.user_metadata && user.user_metadata.empresa && dados.empresa === 'Minha empresa') dados.empresa = user.user_metadata.empresa;
-      pendente = null;
+      versaoNuvem = null;
       ls.set(K_DONO, user.id);
       window.TP.iniciar(dados);
-      pronto = true;
-      await enviar(window.TP.dados());
+      pronto = true; pendente = true; versao++;
+      await enviar();
       return fecha();
     }
     ls.set(K_DONO, user.id);
@@ -284,45 +313,79 @@ ${senha('tp-senha', 'current-password', 'Senha')}
 
   function fecha() {
     carregando('');
+    inerte(false);
     const t = document.getElementById('tp-entrada');
     t && t.remove();
   }
 
   // ---------- gravação na nuvem ----------
-  async function enviar(S) {
-    if (!usuario) return;
+  function avisa(txt, erro) {
+    selo.className = erro ? 'erro' : 'erro aviso';
+    selo.style.color = erro ? '' : 'var(--ink)';
+    selo.textContent = txt;
+  }
+  function limpaAviso() { selo.className = ''; selo.textContent = ''; selo.style.color = ''; }
+  function tentaDepois(ms) { clearTimeout(timer); timer = setTimeout(enviar, ms); }
+
+  async function enviar() {
+    if (!usuario || !pronto) return;
+    if (offline) { pendente = true; return; }
+    if (salvando) { pendente = true; return; }
+    const S = window.TP.dados();
+    if (!S) return;
+    const v = versao;
+    if (JSON.stringify(S).length > LIMITE) { avisa('Seus dados passaram do limite do beta. Faça um backup em Configurações.', true); return; }
     salvando = true;
-    const json = JSON.stringify(S);
-    if (json.length > 4500000) { selo.className = 'erro'; selo.textContent = 'Seus dados passaram do limite do beta. Faça um backup.'; salvando = false; return; }
-    const { error } = await sb.from('carteiras').upsert({ user_id: usuario.id, dados: S }, { onConflict: 'user_id' });
+    let res;
+    try {
+      res = versaoNuvem == null
+        ? await sb.from('carteiras').insert({ user_id: usuario.id, dados: S }).select('versao').maybeSingle()
+        : await sb.from('carteiras').update({ dados: S }).eq('user_id', usuario.id).eq('versao', versaoNuvem).select('versao').maybeSingle();
+    } catch (e) { res = { error: e }; }
     salvando = false;
-    if (error) {
-      pendente = S;
-      selo.className = 'erro';
-      selo.textContent = navigator.onLine ? 'Não foi possível salvar na nuvem. Tentando de novo…' : 'Sem internet: salvando só neste aparelho';
-      clearTimeout(timer); timer = setTimeout(() => pendente && enviar(pendente), 30000);
-    } else {
-      if (pendente === S) pendente = null;
-      selo.className = ''; selo.textContent = '';
+    if (res.error && res.error.code === '23505') return conflito(); // a carteira já foi criada em outro aparelho
+    if (res.error) {
+      pendente = true; ls.set(K_PEND, '1');
+      avisa(navigator.onLine ? 'Não foi possível salvar na nuvem. Tentando de novo…' : 'Sem internet: salvando só neste aparelho', true);
+      return tentaDepois(30000);
     }
+    if (!res.data) return conflito(); // outra cópia gravou antes desta
+    versaoNuvem = res.data.versao;
+    if (versao === v) { pendente = false; ls.del(K_PEND); limpaAviso(); }
+    else tentaDepois(300); // houve alteração durante o envio: manda de novo
   }
 
-  function salvar(S) {
+  // os dados foram alterados em outro aparelho: este aparelho passa a mostrar a versão da nuvem
+  async function conflito() {
+    const { data, error } = await sb.from('carteiras').select('dados,versao').maybeSingle();
+    if (error || !data) { pendente = true; return tentaDepois(30000); }
+    versaoNuvem = data.versao;
+    pendente = false; ls.del(K_PEND);
+    pronto = false; window.TP.iniciar(data.dados); pronto = true;
+    avisa('Seus dados foram atualizados com o que estava salvo em outro aparelho.', false);
+    setTimeout(limpaAviso, 7000);
+  }
+
+  function salvar() {
     if (!pronto || !usuario) return;
-    pendente = S;
-    clearTimeout(timer);
-    timer = setTimeout(() => enviar(pendente), 1200);
+    pendente = true; versao++;
+    ls.set(K_PEND, '1');
+    tentaDepois(1200);
   }
-  function descarregar() { if (pendente && usuario) { clearTimeout(timer); return enviar(pendente); } }
-  addEventListener('online', () => pendente && enviar(pendente));
+  function descarregar() { if (pendente && usuario && !offline) { clearTimeout(timer); return enviar(); } }
+  addEventListener('online', () => { if (offline) return location.reload(); if (pendente) enviar(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') descarregar(); });
-  addEventListener('beforeunload', e => { if (pendente || salvando) { descarregar(); e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('pagehide', descarregar);
 
+  function limpaAparelho() { [K_DADOS, K_DONO, K_PEND, K_EMAIL].forEach(ls.del); }
   async function sair() {
-    await descarregar();
+    if (pendente && !offline) {
+      await descarregar();
+      if (pendente && !confirm('Algumas alterações ainda não chegaram à nuvem e serão perdidas se você sair agora. Sair mesmo assim?')) return;
+    }
     await sb.auth.signOut().catch(() => {});
-    ls.del(K_DADOS); ls.del(K_DONO);
-    pendente = null; usuario = null;
+    limpaAparelho();
+    pendente = false; usuario = null;
     location.replace(SITE);
   }
 
@@ -330,11 +393,12 @@ ${senha('tp-senha', 'current-password', 'Senha')}
     const r = prompt('Isso apaga sua conta e todos os seus dados da nuvem, para sempre.\n\nPara confirmar, digite EXCLUIR:');
     if (r === null) return;
     if (r.trim().toUpperCase() !== 'EXCLUIR') return alert('Nada foi apagado.');
-    pendente = null; clearTimeout(timer);
+    if (offline) return alert('Conecte-se à internet para excluir a conta.');
+    pendente = false; clearTimeout(timer);
     const { error } = await sb.rpc('excluir_minha_conta');
     if (error) return alert(traduz(error));
     await sb.auth.signOut({ scope: 'local' }).catch(() => {});
-    ls.del(K_DADOS); ls.del(K_DONO);
+    limpaAparelho();
     alert('Sua conta foi excluída.');
     location.replace(SITE);
   }
@@ -346,21 +410,36 @@ ${senha('tp-senha', 'current-password', 'Senha')}
     b.dataset.conta === 'sair' ? sair() : excluir();
   });
 
-  window.TPnuvem = { salvar, email: () => (usuario && usuario.email) || '' };
+  window.TPnuvem = { salvar, email: () => (usuario && usuario.email) || ls.get(K_EMAIL) || '' };
 
   // ---------- início ----------
   sb.auth.onAuthStateChange((evento, sessao) => {
     if (evento === 'PASSWORD_RECOVERY') setTimeout(() => tela('nova-senha'), 0);
-    if (evento === 'SIGNED_OUT' && usuario) { usuario = null; location.replace(SITE); }
+    if (evento === 'SIGNED_OUT' && usuario && !offline) { usuario = null; limpaAparelho(); location.replace(SITE); }
   });
 
   (async function () {
     carregando('Abrindo o Truth Pay…');
     const recuperar = new URLSearchParams(location.search).has('recuperar');
-    const { data } = await sb.auth.getSession();
+    let r;
+    try { r = await sb.auth.getSession(); } catch (e) { r = { data: {}, error: e }; }
+    const sessao = r.data && r.data.session;
     if (new URLSearchParams(location.search).has('code')) history.replaceState(null, '', SITE + (recuperar ? '?recuperar=1' : ''));
-    if (recuperar && data.session) return tela('nova-senha');
-    if (data.session) return entrar(data.session.user).catch(err => tela('entrar', traduz(err)));
+    if (recuperar && sessao) return tela('nova-senha');
+    if (recuperar) { history.replaceState(null, '', SITE); return tela('esqueci', 'Esse link expirou ou foi aberto em outro navegador. Peça um link novo e abra neste mesmo aparelho.'); }
+    if (sessao) return entrar(sessao.user).catch(err => tela('entrar', traduz(err)));
+    // sem internet e com a sessão vencida: abre a cópia deste aparelho e entra de novo quando a internet voltar
+    const local = ls.get(K_DADOS), dono = ls.get(K_DONO);
+    if ((r.error || !navigator.onLine) && local && dono) {
+      try {
+        usuario = { id: dono, email: ls.get(K_EMAIL) || '' };
+        offline = true;
+        window.TP.iniciar(JSON.parse(local));
+        pronto = true;
+        avisa('Sem internet: salvando só neste aparelho', true);
+        return fecha();
+      } catch (e) { usuario = null; offline = false; }
+    }
     tela(ls.get(K_JA) ? 'entrar' : 'criar');
   })();
 })();
