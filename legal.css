@@ -1,0 +1,13 @@
+body{margin:0;background:#f3f4f7;color:#0d1320;font:16px/1.7 "Manrope",system-ui,sans-serif}
+header{background:#000412;padding:22px 20px}
+header div,main{max-width:720px;margin:0 auto}
+header a{color:#fff;font-size:21px;font-weight:800;text-decoration:none}
+main{padding:28px 20px 64px}
+h1{font-size:30px;line-height:1.15;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:18px;margin:30px 0 6px}
+p,li{color:#2b3343}
+ul{padding-left:22px}li{margin-bottom:6px}
+.mut{color:#667085;font-size:14px}
+a{color:#000412;font-weight:700}
+a:focus-visible{outline:2px solid #000412;outline-offset:2px}
+@media (prefers-color-scheme:dark){body{background:#000412;color:#e9ecf3}header{border-bottom:1px solid #1a2233}p,li{color:#c6ccd8}.mut{color:#8b94a8}a{color:#fff}}

@@ -1,0 +1,24 @@
+{
+  "name": "Truth Pay",
+  "short_name": "Truth Pay",
+  "description": "Gestão financeira para pequenas empresas: contas a pagar e a receber, cartões, agenda, fluxo de caixa e assistente.",
+  "id": "./",
+  "start_url": "./?origem=app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f4f7",
+  "theme_color": "#000412",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "categories": ["finance", "business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Contas a pagar", "url": "./#pagar", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Contas a receber", "url": "./#receber", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
